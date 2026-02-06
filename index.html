@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Retirement Vision Planner</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --success: #16a34a;
+            --danger: #dc2626;
+            --bg: #f8fafc;
+            --card: #ffffff;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg);
+            color: #1e293b;
+            line-height: 1.5;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+        }
+
+        @media (max-width: 768px) {
+            .container { grid-template-columns: 1fr; }
+        }
+
+        h1 { grid-column: 1 / -1; text-align: center; color: #0f172a; margin-bottom: 30px; }
+        
+        .card {
+            background: var(--card);
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+
+        h2 { font-size: 1.25rem; margin-top: 0; border-bottom: 2px solid #e2e8f0; padding-bottom: 10px; margin-bottom: 20px; }
+
+        .form-group { margin-bottom: 15px; }
+        label { display: block; font-size: 0.9rem; font-weight: 500; margin-bottom: 5px; color: #475569; }
+        input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 1rem;
+            box-sizing: border-box;
+            transition: border-color 0.2s;
+        }
+        input:focus { outline: none; border-color: var(--primary); ring: 2px var(--primary); }
+
+        .tooltip { font-size: 0.8rem; color: #64748b; margin-top: 4px; }
+
+        button {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 6px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            width: 100%;
+            margin-top: 10px;
+            transition: background-color 0.2s;
+        }
+        button:hover { background-color: #1d4ed8; }
+
+        .result-box {
+            text-align: center;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        .result-box.success { background-color: #dcfce7; color: #166534; }
+        .result-box.danger { background-color: #fee2e2; color: #991b1b; }
+        
+        .big-number { font-size: 2rem; font-weight: 700; display: block; }
+        .label { font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.05em; }
+
+        canvas { margin-top: 20px; width: 100% !important; height: 300px !important; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>Retirement Vision Planner</h1>
+
+        <div class="card">
+            <h2>1. About You</h2>
+            <div class="form-group">
+                <label>Current Age</label>
+                <input type="number" id="currentAge" value="30">
+            </div>
+            <div class="form-group">
+                <label>Retirement Age</label>
+                <input type="number" id="retireAge" value="65">
+                <div class="tooltip">When do you plan to stop working?</div>
+            </div>
+            <div class="form-group">
+                <label>Life Expectancy</label>
+                <input type="number" id="lifeAge" value="85">
+                <div class="tooltip">Standard planning horizon is 85-90.</div>
+            </div>
+
+            <h2>2. Financial Health</h2>
+            <div class="form-group">
+                <label>Current Savings ($)</label>
+                <input type="number" id="currentSavings" value="50000">
+            </div>
+            <div class="form-group">
+                <label>Monthly Contribution ($)</label>
+                <input type="number" id="monthlySavings" value="1000">
+            </div>
+            <div class="form-group">
+                <label>Desired Monthly Income in Retirement ($)</label>
+                <input type="number" id="desiredIncome" value="4000">
+                <div class="tooltip">In today's dollars. We adjust for inflation automatically.</div>
+            </div>
+
+            <h2>3. Market Assumptions</h2>
+            <div class="form-group">
+                <label>Pre-Retirement Return (%)</label>
+                <input type="number" id="preReturn" value="7" step="0.1">
+                <div class="tooltip">Aggressive (Stocks): 7-9%, Conservative: 4-6%</div>
+            </div>
+            <div class="form-group">
+                <label>Post-Retirement Return (%)</label>
+                <input type="number" id="postReturn" value="4" step="0.1">
+                <div class="tooltip">Usually lower as you shift to safer bonds.</div>
+            </div>
+            <div class="form-group">
+                <label>Inflation Rate (%)</label>
+                <input type="number" id="inflation" value="3" step="0.1">
+            </div>
+
+            <button onclick="calculateRetirement()">Calculate Plan</button>
+        </div>
+
+        <div class="card">
+            <h2>Your Projection</h2>
+            
+            <div id="statusBox" class="result-box">
+                <span class="label">Status</span>
+                <span id="statusText" style="display:block; font-weight:bold;">Enter details to calculate</span>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 20px;">
+                <div>
+                    <span class="label">Nest Egg Needed</span>
+                    <span class="big-number" id="targetAmount">-</span>
+                </div>
+                <div>
+                    <span class="label">Projected Savings</span>
+                    <span class="big-number" id="projectedAmount">-</span>
+                </div>
+            </div>
+
+            <div>
+                <canvas id="growthChart"></canvas>
+            </div>
+            
+            <p id="analysisText" style="margin-top:20px; font-size: 0.95rem; color: #555;"></p>
+        </div>
+    </div>
+
+    <script>
+        let myChart = null;
+
+        function calculateRetirement() {
+            // 1. Get Inputs
+            const currentAge = parseFloat(document.getElementById('currentAge').value);
+            const retireAge = parseFloat(document.getElementById('retireAge').value);
+            const lifeAge = parseFloat(document.getElementById('lifeAge').value);
+            const currentSavings = parseFloat(document.getElementById('currentSavings').value);
+            const monthlySavings = parseFloat(document.getElementById('monthlySavings').value);
+            const desiredIncomeToday = parseFloat(document.getElementById('desiredIncome').value);
+            const preRate = parseFloat(document.getElementById('preReturn').value) / 100;
+            const postRate = parseFloat(document.getElementById('postReturn').value) / 100;
+            const inflation = parseFloat(document.getElementById('inflation').value) / 100;
+
+            // 2. Validate
+            if (currentAge >= retireAge) {
+                alert("Current age must be less than retirement age.");
+                return;
+            }
+
+            // 3. Simulation Arrays
+            let ages = [];
+            let balances = [];
+            let balance = currentSavings;
+            let yearsToWork = retireAge - currentAge;
+            let yearsInRetirement = lifeAge - retireAge;
+
+            // Phase 1: Accumulation (Working Years)
+            for (let i = 0; i <= yearsToWork; i++) {
+                ages.push(currentAge + i);
+                balances.push(balance);
+                
+                if (i < yearsToWork) {
+                    // Add annual contribution
+                    balance += monthlySavings * 12;
+                    // Apply growth
+                    balance *= (1 + preRate);
+                }
+            }
+
+            const savingsAtRetirement = balance;
+
+            // Phase 2: Decumulation (Retirement Years)
+            // Calculate what the desired income looks like in FUTURE dollars due to inflation
+            let annualSpend = (desiredIncomeToday * 12) * Math.pow((1 + inflation), yearsToWork);
+            let outOfMoneyAge = null;
+
+            for (let i = 1; i <= yearsInRetirement; i++) {
+                ages.push(retireAge + i);
+                
+                // Subtract spending
+                balance -= annualSpend;
+                
+                // Check if money ran out
+                if (balance < 0) {
+                    balance = 0;
+                    if (outOfMoneyAge === null) outOfMoneyAge = retireAge + i;
+                }
+                
+                // Apply post-retirement growth
+                balance *= (1 + postRate);
+                
+                // Increase spending by inflation for next year
+                annualSpend *= (1 + inflation);
+                balances.push(balance);
+            }
+
+            // 4. Calculate "The Number" (Target)
+            // How much do we need at retirement age to last until death?
+            // This is a Present Value of an Annuity calculation
+            // r = real rate of return = (1+nominal)/(1+inflation) - 1
+            let realRate = (1 + postRate) / (1 + inflation) - 1;
+            let initialWithdrawal = (desiredIncomeToday * 12) * Math.pow((1 + inflation), yearsToWork);
+            
+            // Formula for PV of growing annuity or simple annuity based on real rate
+            // target = withdrawal * [1 - (1+r)^-n] / r
+            let target = 0;
+            if (realRate === 0) {
+                target = initialWithdrawal * yearsInRetirement;
+            } else {
+                target = initialWithdrawal * (1 - Math.pow(1 + realRate, -yearsInRetirement)) / realRate;
+            }
+
+            // 5. Update UI
+            const formatter = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+            
+            document.getElementById('targetAmount').innerText = formatter.format(target);
+            document.getElementById('projectedAmount').innerText = formatter.format(savingsAtRetirement);
+
+            const statusBox = document.getElementById('statusBox');
+            const statusText = document.getElementById('statusText');
+            const analysis = document.getElementById('analysisText');
+
+            if (savingsAtRetirement >= target) {
+                statusBox.className = 'result-box success';
+                statusText.innerText = "On Track / Surplus";
+                analysis.innerText = `Great news! Based on your contributions, you will have ${formatter.format(savingsAtRetirement)} by age ${retireAge}. This exceeds your target of ${formatter.format(target)}. Your money should last well beyond age ${lifeAge}.`;
+            } else {
+                statusBox.className = 'result-box danger';
+                statusText.innerText = "Shortfall Detected";
+                let runOutText = outOfMoneyAge ? `at age ${outOfMoneyAge}` : "shortly after retirement";
+                analysis.innerText = `Warning: You are projected to run out of money ${runOutText}. You need to accumulate ${formatter.format(target)} but are on track for ${formatter.format(savingsAtRetirement)}. Consider saving more, working longer, or adjusting your expected lifestyle.`;
+            }
+
+            // 6. Draw Chart
+            renderChart(ages, balances, retireAge);
+        }
+
+        function renderChart(labels, data, splitAge) {
+            const ctx = document.getElementById('growthChart').getContext('2d');
+            
+            if (myChart) myChart.destroy();
+
+            // Color coding: Blue for working, Orange for retirement
+            const colors = labels.map(age => age <= splitAge ? '#2563eb' : '#f97316');
+
+            myChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Portfolio Balance',
+                        data: data,
+                        backgroundColor: colors,
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(context.raw);
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                callback: function(value) { return '$' + value / 1000 + 'k'; }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+        
+        // Initial run
+        calculateRetirement();
+    </script>
+</body>
+</html>
